@@ -1,3 +1,4 @@
+import shutil
 import struct
 import zlib
 import subprocess
@@ -122,3 +123,56 @@ def test_bad_webp(tmp_path, chunk):
     result = run("--inplace", path)
     assert result.returncode != 0 and "Traceback" not in result.stderr
     assert path.read_bytes() == data
+
+
+@pytest.fixture
+def video(tmp_path):
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("视频解码验证需要 FFmpeg 和 ffprobe")
+    path = tmp_path / "视频 样例.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=96x64:d=1:r=10",
+                    "-c:v", "libx264", "-threads", "2", "-metadata", "AIGC=remove",
+                    "-metadata", "title=保留", "-movflags", "+use_metadata_tags+faststart",
+                    path], check=True)
+    data = path.read_bytes()
+    assert b"x264 -" in data
+    path.write_bytes(data.replace(b"x264 -", b"bvc0ot"))
+    return path
+
+
+def test_mp4(video):
+    def digest(path):
+        return subprocess.check_output(["ffmpeg", "-v", "error", "-threads", "2",
+                                        "-i", path, "-f", "hash", "-"])
+
+    before = video.read_bytes()
+    result = run(video, video=True)
+    assert result.returncode == 0, result.stderr
+    dst = video.with_stem(video.stem + "_clean")
+    output = dst.read_bytes()
+    assert b"bvc0ot" not in output
+    tags = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format_tags", dst])
+    assert "title=保留".encode() in tags and b"AIGC" not in tags and b"encoder" not in tags
+    assert digest(video) == digest(dst)
+    assert run(video, video=True).returncode != 0
+    assert dst.read_bytes() == output and video.read_bytes() == before
+
+
+@pytest.mark.parametrize("data", [b"", b"\x00\x00\x00\x08moof", b"\x00\x00\x00\x20moov"])
+def test_invalid_mp4(tmp_path, data):
+    path = tmp_path / "坏.mp4"
+    path.write_bytes(data)
+    result = run(path, video=True)
+    assert result.returncode != 0 and "Traceback" not in result.stderr
+    assert not (tmp_path / "坏_clean.mp4").exists()
+    assert path.read_bytes() == data
+
+
+def test_invalid_chunk_offset(video):
+    data = bytearray(video.read_bytes().replace(b"bvc0ot", b"x264 -"))
+    struct.pack_into(">I", data, data.index(b"stco") + 12, 1)
+    video.write_bytes(data)
+    result = run(video, video=True)
+    assert result.returncode != 0 and "偏移" in result.stderr
+    assert not video.with_stem(video.stem + "_clean").exists()
+    assert video.read_bytes() == data

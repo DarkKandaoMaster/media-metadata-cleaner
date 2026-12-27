@@ -232,6 +232,8 @@ def clean(data):
         shrink(data, left, shift(end) - shift(payload))
     for table in tables:
         for pos, fmt, offset in offsets(data, table):
+            if not any(lo <= offset < hi for _, lo, hi in media):
+                raise ValueError("块偏移超出 mdat 数据范围")
             pack_into(fmt, data, pos, offset - shift(offset))
     return cuts
 
