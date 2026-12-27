@@ -214,7 +214,7 @@ def strip_jpeg(data):
             out.append(raw)
     if trailing:
         removed.append(("<EOI 之后的附加数据（如 MPF 副图/缩略图）>", trailing))
-    info = {"format": "JPEG", "chunks": [(jpeg_name(m, r), len(r)) for m, r in segs]}
+    info = {"format": "JPEG", "trailing": trailing, "chunks": [(jpeg_name(m, r), len(r)) for m, r in segs]}
     return b"".join(out), removed, info
 
 
@@ -369,6 +369,8 @@ def process(src, dst, inplace, force):
         print(f"[警告] 扩展名 {ext} 与真实格式 {kind.upper()} 不符，输出沿用原扩展名")
 
     new, removed, info = STRIPPERS[kind](orig)
+    if inplace and kind == "jpeg" and info["trailing"]:
+        raise StripError("JPEG 末尾有附加数据，可能含视频或副图，请另存到新文件")
     print("原始结构：" + ", ".join(f"{n}({s})" for n, s in info["chunks"]))
 
     if not removed:

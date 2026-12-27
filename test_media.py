@@ -86,3 +86,13 @@ def test_no_inplace_symlink(tmp_path):
     result = run("--inplace", link)
     assert result.returncode != 0 and link.is_symlink()
     assert src.read_bytes() == before
+
+
+def test_motion_photo_inplace(tmp_path):
+    path = tmp_path / "动态照片.jpg"
+    Image.new("RGB", (10, 8)).save(path)
+    original = path.read_bytes() + b"\x00\x00\x00\x10ftypisom\x00\x00\x00\x00"
+    path.write_bytes(original)
+    result = run("--inplace", path)
+    assert result.returncode != 0 and "JPEG" in result.stderr
+    assert path.read_bytes() == original
