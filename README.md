@@ -1,10 +1,15 @@
 # media-metadata-cleaner
 
-清理 MP4 中的特定标签，或移除图片附加信息并校验像素。
+清理 MP4 的指定标签，或移除 PNG、APNG、JPEG、WebP 的附加信息并比对解码像素。
 
-下载仓库，使用 Python 3.10 或更高版本。视频脚本只用标准库。图片脚本执行 `python -m pip install numpy Pillow` 安装依赖，也可加装 `opencv-python` 做第二次解码校验。
+安装 Python 3.10+，把样本放在脚本旁，按文件类型选择命令。视频仅需标准库。
 
-- `python remove_aigc.py 视频.mp4` 清理 AIGC、encoder、封装工具标签及特定 H.264 SEI，保留其他标签。分片 MP4 不支持，目标已存在时停止。
-- `python strip_metadata.py 图片.png` 处理 PNG、APNG、JPEG 或 WebP。支持 `-r 目录` 递归处理。无元数据时跳过。色彩配置或方向标签移除后，查看器的显示效果可能变化。
+```sh
+python remove_aigc.py 视频.mp4
+python -m pip install numpy Pillow
+python strip_metadata.py 图片.png
+```
 
-默认在原文件名后加 `_clean`，也可用 `-o` 指定输出。图片脚本的 `--inplace` 会在验证后替换原图。
+默认另存为同目录的 `视频_clean.mp4` 或 `图片_clean.png`，可用 `-o` 指定路径。图片可用 `-r 目录` 递归处理，`--inplace` 会在验证通过后替换原图。无元数据时跳过。
+
+MP4 仅处理 AIGC、encoder、封装工具标签和特定 H.264 SEI，不支持分片文件。图片方向、色彩显示可能变化，另存 JPEG 会丢弃尾部副图或视频。
