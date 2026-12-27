@@ -1,5 +1,7 @@
 import argparse
 import mmap
+import os
+import tempfile
 from bisect import bisect_right
 from pathlib import Path
 from struct import error as StructError, pack_into, unpack_from
@@ -255,12 +257,21 @@ def main():
             cuts = clean(data)
             if not cuts:
                 parser.error("未发现可清理的字段，未写入文件")
-            with target.open("xb") as output:
-                start = 0
-                for left, right in cuts + [(len(data), len(data))]:
-                    for pos in range(start, left, 1048576):
-                        output.write(data[pos : min(left, pos + 1048576)])
-                    start = right
+            if target.exists() or target.is_symlink():
+                parser.error(f"输出已存在，请另选路径：{target}")
+            with tempfile.TemporaryDirectory(dir=target.parent) as work:
+                pending = Path(work) / "output.mp4"
+                with pending.open("xb") as output:
+                    start = 0
+                    for left, right in cuts + [(len(data), len(data))]:
+                        for pos in range(start, left, 1048576):
+                            output.write(data[pos : min(left, pos + 1048576)])
+                        start = right
+                # POSIX 的 rename 会覆盖并发创建的目标。
+                if os.name == "nt":
+                    pending.rename(target)
+                else:
+                    os.link(pending, target)
     except (StructError, IndexError, KeyError) as error:
         parser.error(f"MP4 结构不完整或数据表异常：{error}")
     except (OSError, ValueError) as error:

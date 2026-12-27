@@ -212,3 +212,19 @@ def test_single_file_directory(tmp_path):
     result = run("-r", src, "-o", dst)
     assert result.returncode == 0
     assert (dst / "原图_clean.png").is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="使用 POSIX 的进程文件大小上限")
+def test_write_failure(video):
+    dst = video.with_stem(video.stem + "_clean")
+    before = video.read_bytes()
+    script = Path(__file__).with_name("remove_aigc.py")
+    code = ("import resource,runpy,signal,sys; "
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN); "
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (256, 256)); "
+            "sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+    result = subprocess.run([sys.executable, "-c", code, script, video],
+                            capture_output=True, timeout=10)
+    assert result.returncode != 0
+    assert video.read_bytes() == before
+    assert not dst.exists()
