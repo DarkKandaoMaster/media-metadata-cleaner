@@ -19,6 +19,7 @@ import os
 import struct
 import sys
 import tempfile
+import unicodedata
 import zlib
 
 import numpy as np
@@ -428,6 +429,11 @@ def collect(inputs, recursive):
     return files
 
 
+def file_id(path):
+    stat = os.stat(path)
+    return stat.st_dev, stat.st_ino
+
+
 def main():
     ap = argparse.ArgumentParser(description="无损剥离图片元数据（PNG/APNG/JPEG/WebP），像素零损失")
     ap.add_argument("inputs", nargs="+", help="输入文件或目录")
@@ -451,7 +457,12 @@ def main():
     out_is_dir = bool(args.output) and (len(files) > 1 or os.path.isdir(args.output)
                                         or args.output.endswith(("/", "\\")))
 
-    failed = 0
+    jobs = []
+    destinations = set()
+    try:
+        sources = {file_id(src) for src in files}
+    except OSError as exc:
+        ap.error(str(exc))
     for src in files:
         stem, ext = os.path.splitext(os.path.basename(src))
         if args.inplace:
@@ -461,9 +472,22 @@ def main():
         else:
             dst = os.path.join(args.output if out_is_dir else os.path.dirname(os.path.abspath(src)),
                                f"{stem}_clean{ext}")
+        key = os.path.normcase(os.path.realpath(dst))
+        if sys.platform == "darwin":
+            key = unicodedata.normalize("NFC", key).casefold()
+        if key in destinations:
+            ap.error(f"多个输入的输出路径冲突：{dst}")
+        destinations.add(key)
         try:
-            if not args.inplace and os.path.exists(dst) and os.path.samefile(src, dst):
-                raise StripError("输出路径与输入相同，如需覆盖请用 --inplace")
+            if not args.inplace and os.path.exists(dst) and file_id(dst) in sources:
+                ap.error(f"输出路径与输入冲突：{dst}，原地覆盖请用 --inplace")
+        except OSError as exc:
+            ap.error(str(exc))
+        jobs.append((src, dst))
+
+    failed = 0
+    for src, dst in jobs:
+        try:
             process(src, dst, args.inplace, args.force)
         except (StripError, OSError) as e:
             failed += 1
