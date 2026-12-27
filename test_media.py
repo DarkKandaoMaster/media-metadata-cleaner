@@ -11,7 +11,7 @@ from PIL import Image, PngImagePlugin
 
 def run(*args, video=False):
     script = "remove_aigc.py" if video else "strip_metadata.py"
-    return subprocess.run([sys.executable, Path(__file__).with_name(script), *args],
+    return subprocess.run([sys.executable, "-X", "utf8", Path(__file__).with_name(script), *args],
                           encoding="utf-8", capture_output=True, timeout=30)
 
 
