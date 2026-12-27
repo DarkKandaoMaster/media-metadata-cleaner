@@ -203,3 +203,12 @@ def test_animation_memory(tmp_path):
     finally:
         tracemalloc.stop()
     assert peak < 8 * 1024 * 1024
+
+
+def test_single_file_directory(tmp_path):
+    src = tmp_path / "仅一张"
+    png(src / "原图.png")
+    dst = tmp_path / "新目录"
+    result = run("-r", src, "-o", dst)
+    assert result.returncode == 0
+    assert (dst / "原图_clean.png").is_file()

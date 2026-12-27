@@ -459,8 +459,8 @@ def main():
     if not files:
         print("[错误] 没有找到可处理的图片", file=sys.stderr)
         return 2
-    # 多个文件或 -o 是已存在目录/以分隔符结尾时，-o 视为目录
-    out_is_dir = bool(args.output) and (len(files) > 1 or os.path.isdir(args.output)
+    batch = len(args.inputs) > 1 or os.path.isdir(args.inputs[0])
+    out_is_dir = bool(args.output) and (batch or os.path.isdir(args.output)
                                         or args.output.endswith(("/", "\\")))
 
     jobs = []
