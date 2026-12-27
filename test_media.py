@@ -176,3 +176,12 @@ def test_invalid_chunk_offset(video):
     assert result.returncode != 0 and "偏移" in result.stderr
     assert not video.with_stem(video.stem + "_clean").exists()
     assert video.read_bytes() == data
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="仅检查 POSIX 权限")
+def test_permissions(tmp_path):
+    path = png(tmp_path / "共享.png")
+    path.chmod(0o640)
+    result = run("--inplace", path)
+    assert result.returncode == 0
+    assert path.stat().st_mode & 0o777 == 0o640

@@ -396,6 +396,8 @@ def process(src, dst, inplace, force):
         else:
             kept = check_webp_output(orig, new)
         vlines = verify_pixels(src, orig, tmp, new)
+        if inplace and os.name == "posix":
+            os.chmod(tmp, os.stat(src).st_mode & 0o777)
         os.replace(tmp, dst)
     except BaseException:
         if os.path.exists(tmp):
