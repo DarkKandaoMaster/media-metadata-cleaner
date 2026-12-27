@@ -4,7 +4,8 @@ import os
 import tempfile
 from bisect import bisect_right
 from pathlib import Path
-from struct import error as StructError, pack_into, unpack_from
+from struct import error as StructError
+from struct import pack_into, unpack_from
 
 
 def boxes(data, start, end):
@@ -45,14 +46,14 @@ def clean_meta(data, box_start, start, end, cuts):
     if b"ilst" in fields and b"keys" not in fields:
         _, ls, lp, le = fields[b"ilst"]
         tags = list(boxes(data, lp, le))
-        encoders = [(l, r) for k, l, _, r in tags if k == b"\xa9too"]
+        encoders = [(left, right) for k, left, _, right in tags if k == b"\xa9too"]
         if not encoders:
             return 0
         if len(tags) == len(encoders) and fields.keys() <= {b"hdlr", b"ilst"}:
             cuts.append((box_start, end))
             return end - box_start
         cuts.extend(encoders)
-        removed = sum(r - l for l, r in encoders)
+        removed = sum(right - left for left, right in encoders)
         shrink(data, ls, removed)
         return removed
     if not {b"keys", b"ilst"} <= fields.keys():
@@ -212,7 +213,7 @@ def clean_samples(data, table, cuts, media):
 
 def clean(data):
     cuts, tables = [], []
-    media = [(l, p, e) for k, l, p, e in boxes(data, 0, len(data)) if k == b"mdat"]
+    media = [(left, p, e) for k, left, p, e in boxes(data, 0, len(data)) if k == b"mdat"]
     scan(data, 0, len(data), cuts, tables)
     if data.find(b"bvc0ot") >= 0:
         for table in tables:

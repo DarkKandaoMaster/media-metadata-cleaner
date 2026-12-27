@@ -1,8 +1,8 @@
 import shutil
 import struct
-import zlib
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -189,6 +189,7 @@ def test_permissions(tmp_path):
 
 def test_animation_memory(tmp_path):
     import tracemalloc
+
     from strip_metadata import process
 
     src = tmp_path / "动画.png"

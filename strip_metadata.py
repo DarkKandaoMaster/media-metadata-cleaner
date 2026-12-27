@@ -335,9 +335,12 @@ def verify_pixels(src_path, orig, out_path, new):
     lines = []
     if cv2 is not None:
         a, b = decode_cv2(orig), decode_cv2(new)
-        ch = lambda x: 1 if x.ndim == 2 else x.shape[2]
+
+        def channels(array):
+            return 1 if array.ndim == 2 else array.shape[2]
+
         lines.append(f"cv2: 尺寸 {a.shape[1]}x{a.shape[0]} / {b.shape[1]}x{b.shape[0]}，"
-                     f"位深 {a.dtype} / {b.dtype}，通道 {ch(a)} / {ch(b)}")
+                     f"位深 {a.dtype} / {b.dtype}，通道 {channels(a)} / {channels(b)}")
         if a.shape != b.shape or a.dtype != b.dtype or not np.array_equal(a, b):
             raise StripError("cv2 像素比较不一致")
         lines.append(f"cv2: 像素数组完全相等（{a.size} 个值）")
