@@ -185,3 +185,21 @@ def test_permissions(tmp_path):
     result = run("--inplace", path)
     assert result.returncode == 0
     assert path.stat().st_mode & 0o777 == 0o640
+
+
+def test_animation_memory(tmp_path):
+    import tracemalloc
+    from strip_metadata import process
+
+    src = tmp_path / "动画.png"
+    frames = [Image.new("RGB", (256, 256), (v, 0, 0)) for v in range(32)]
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("Comment", "逐帧比对")
+    frames[0].save(src, save_all=True, append_images=frames[1:], pnginfo=metadata)
+    tracemalloc.start()
+    try:
+        process(src, tmp_path / "结果.png", False, False)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 8 * 1024 * 1024

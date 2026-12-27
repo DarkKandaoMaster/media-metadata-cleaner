@@ -29,7 +29,7 @@ try:
 except ImportError:  # cv2 缺失时退化为仅用 PIL 验证
     cv2 = None
 try:
-    from PIL import Image, ImageSequence
+    from PIL import Image
 except ImportError:
     Image = None
 
@@ -318,12 +318,17 @@ def decode_cv2(data):
     return arr
 
 
-def decode_pil_frames(path):
-    """PIL 逐帧解码（用于动图逐帧比对），返回 (模式, 尺寸, [帧数组])。"""
-    with Image.open(path) as im:
-        mode, size = im.mode, im.size
-        frames = [np.array(f.copy()) for f in ImageSequence.Iterator(im)]
-    return mode, size, frames
+def verify_pil_frames(src_path, out_path):
+    with Image.open(src_path) as src, Image.open(out_path) as dst:
+        frames = getattr(src, "n_frames", 1)
+        if src.mode != dst.mode or src.size != dst.size or frames != getattr(dst, "n_frames", 1):
+            raise StripError("PIL 模式、尺寸或帧数不一致")
+        for i in range(frames):
+            src.seek(i)
+            dst.seek(i)
+            if src.mode != dst.mode or not np.array_equal(np.asarray(src), np.asarray(dst)):
+                raise StripError(f"PIL 第 {i + 1} 帧像素比较不一致")
+        return f"PIL: 模式 {src.mode}，尺寸 {src.size}，帧数 {frames}"
 
 
 def verify_pixels(src_path, orig, out_path, new):
@@ -337,12 +342,7 @@ def verify_pixels(src_path, orig, out_path, new):
             raise StripError("cv2 像素比较不一致")
         lines.append(f"cv2: 像素数组完全相等（{a.size} 个值）")
     if Image is not None:
-        ma, sa, fa = decode_pil_frames(src_path)
-        mb, sb, fb = decode_pil_frames(out_path)
-        lines.append(f"PIL: 模式 {ma} / {mb}，尺寸 {sa} / {sb}，帧数 {len(fa)} / {len(fb)}")
-        if ma != mb or sa != sb or len(fa) != len(fb) or \
-           any(x.shape != y.shape or x.dtype != y.dtype or not np.array_equal(x, y) for x, y in zip(fa, fb)):
-            raise StripError("PIL 像素比较不一致")
+        lines.append(verify_pil_frames(src_path, out_path))
         lines.append("PIL: 所有帧像素数组完全相等")
     if cv2 is None and Image is None:
         raise StripError("没有可用的解码库（cv2 / PIL），无法验证，拒绝输出")
