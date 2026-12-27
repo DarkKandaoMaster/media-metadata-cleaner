@@ -1,3 +1,5 @@
+import struct
+import zlib
 import subprocess
 import sys
 from pathlib import Path
@@ -96,3 +98,27 @@ def test_motion_photo_inplace(tmp_path):
     result = run("--inplace", path)
     assert result.returncode != 0 and "JPEG" in result.stderr
     assert path.read_bytes() == original
+
+
+def test_verification_failure(tmp_path):
+    path = png(tmp_path / "损坏.png")
+    data = bytearray(path.read_bytes())
+    i = data.index(b"IDAT")
+    length = int.from_bytes(data[i-4:i], "big")
+    data[i+4:i+4+length] = bytes(length)
+    struct.pack_into(">I", data, i+4+length, zlib.crc32(data[i:i+4+length]))
+    path.write_bytes(data)
+    result = run("--inplace", path)
+    assert result.returncode != 0 and "Traceback" not in result.stderr
+    assert path.read_bytes() == data
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("chunk", [b"VP8X" + bytes(4), b"ANMF" + bytes(4), b"VP8 " + b"\1\0\0\0x"])
+def test_bad_webp(tmp_path, chunk):
+    path = tmp_path / "坏.webp"
+    data = b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk
+    path.write_bytes(data)
+    result = run("--inplace", path)
+    assert result.returncode != 0 and "Traceback" not in result.stderr
+    assert path.read_bytes() == data

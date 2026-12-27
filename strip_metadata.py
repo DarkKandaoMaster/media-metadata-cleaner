@@ -242,8 +242,10 @@ def riff_chunks(data, start, end):
             raise StripError("WebP 截断")
         fourcc = data[pos:pos + 4]
         size, = struct.unpack("<I", data[pos + 4:pos + 8])
-        if pos + 8 + size > end:
+        if pos + 8 + size + (size & 1) > end:
             raise StripError(f"WebP 块 {fourcc!r} 不完整")
+        if fourcc == b"VP8X" and size != 10 or fourcc == b"ANMF" and size < 16:
+            raise StripError(f"WebP 块 {fourcc!r} 长度异常")
         out.append((fourcc, data[pos + 8:pos + 8 + size]))
         pos += 8 + size + (size & 1)  # 奇数长度有 1 字节填充
     return out
@@ -258,8 +260,8 @@ def webp_parse(data):
         raise StripError("不是 WebP 文件")
     riff_size, = struct.unpack("<I", data[4:8])
     end = 8 + riff_size
-    if end > len(data):
-        raise StripError("WebP 截断")
+    if end < 12 or end > len(data):
+        raise StripError("WebP 长度异常")
     return riff_chunks(data, 12, end), len(data) - end
 
 
