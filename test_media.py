@@ -73,3 +73,16 @@ def test_force_overwrites_another_input(tmp_path):
     result = run(first, second, "-f", "-o", tmp_path)
     assert result.returncode != 0
     assert second.read_bytes() == before
+
+
+def test_no_inplace_symlink(tmp_path):
+    src = png(tmp_path / "源.png")
+    link = tmp_path / "链接.png"
+    try:
+        link.symlink_to(src)
+    except OSError:
+        pytest.skip("需要创建符号链接的权限")
+    before = src.read_bytes()
+    result = run("--inplace", link)
+    assert result.returncode != 0 and link.is_symlink()
+    assert src.read_bytes() == before

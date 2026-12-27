@@ -472,6 +472,8 @@ def main():
         else:
             dst = os.path.join(args.output if out_is_dir else os.path.dirname(os.path.abspath(src)),
                                f"{stem}_clean{ext}")
+        if os.path.islink(dst):
+            ap.error(f"拒绝替换符号链接，请直接指定文件：{dst}")
         key = os.path.normcase(os.path.realpath(dst))
         if sys.platform == "darwin":
             key = unicodedata.normalize("NFC", key).casefold()
